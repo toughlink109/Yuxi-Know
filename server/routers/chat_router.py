@@ -1383,3 +1383,58 @@ async def upload_image(file: UploadFile = File(...), current_user: User = Depend
     except Exception as e:
         logger.error(f"图片上传处理失败: {str(e)}, {traceback.format_exc()}")
         raise HTTPException(status_code=500, detail=f"图片处理失败: {str(e)}")
+
+
+# =============================================================================
+# === 文件下载 API 端点 ===
+# =============================================================================
+
+
+@chat.get("/file/download")
+async def download_file(
+    file_path: str = Query(..., description="文件路径"),
+    content: str = Query(..., description="文件内容"),
+    filename: str = Query(..., description="文件名"),
+    current_user: User = Depends(get_required_user),
+):
+    """
+    下载文件（需要登录）
+    
+    用于下载智能体生成的文件，如 final_report.md
+    """
+    try:
+        # 验证文件内容
+        if not content:
+            raise HTTPException(status_code=400, detail="文件内容不能为空")
+        
+        if not filename:
+            raise HTTPException(status_code=400, detail="文件名不能为空")
+        
+        # 创建文件响应
+        from fastapi.responses import Response
+        
+        # 确定内容类型
+        content_type = "text/plain"
+        if filename.endswith(".md"):
+            content_type = "text/markdown;charset=utf-8"
+        elif filename.endswith(".txt"):
+            content_type = "text/plain;charset=utf-8"
+        
+        # 创建响应
+        response = Response(
+            content=content,
+            media_type=content_type,
+            headers={
+                "Content-Disposition": f"attachment; filename={filename}"
+            }
+        )
+        
+        logger.info(f"用户 {current_user.id} 下载文件: {filename}")
+        
+        return response
+        
+    except HTTPException:
+        raise
+    except Exception as e:
+        logger.error(f"文件下载失败: {str(e)}, {traceback.format_exc()}")
+        raise HTTPException(status_code=500, detail=f"文件下载失败: {str(e)}")
